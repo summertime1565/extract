@@ -186,6 +186,11 @@ html[data-ui="dark"] .blk{background:rgba(255,255,255,.04)}
 }
 @media (max-width:420px){ .tpl{grid-template-columns:repeat(2,1fr)} }
 
+/* Native controls must use the same theme as their popup menus. */
+:root{color-scheme:light}
+html[data-ui="dark"]{color-scheme:dark}
+select option,select optgroup{background-color:#ffffff;color:#253831}
+html[data-ui="dark"] select option,html[data-ui="dark"] select optgroup{background-color:#222c26;color:#edf2ed}
 /* Excerpt — quiet workspace */
 :root{--bg:#f4f5f2;--bg2:#fff;--fg:#253831;--fg2:#737f78;--accent:#386b57;--glass:rgba(250,252,249,.78);--glass2:rgba(255,255,255,.8);--line:rgba(41,67,52,.12);--shadow:0 4px 20px rgba(32,54,43,.04)}
 html[data-ui="dark"]{--bg:#171e1b;--bg2:#222c26;--fg:#edf2ed;--fg2:#a0afa5;--accent:#64977e;--glass:rgba(28,37,31,.88);--glass2:rgba(36,47,40,.86)}
@@ -1505,15 +1510,22 @@ $('#btnPaste').onclick = async () => {
   catch(e){ toast('브라우저가 막았습니다. 직접 붙여넣어 주세요'); $('#src').focus(); }
 };
 $('#btnSample').onclick = () => {
-  const s = `*그가 놀랐다. 손에 들고 있던 잔이 미세하게 흔들렸고, 그 진동은 탁자 위에 작은 파문을 남겼다.*
-정말입니까?
+  const s = `*그는 내일 떠날 사람처럼 굴지 않았다. 찻잔의 손잡이를 내 쪽으로 돌려 놓고, 내가 먹지 않는 건포도를 빵에서 골라냈다.*
+거기 가서도 아침은 챙겨 먹어요.
 
-*나는 대답 대신 창밖을 보았다.* 글쎄요. 확신할 수는 없겠죠.
+*나는 고개를 끄덕였다. 함께 살 때는 매번 잔소리라고 하던 말이었다.*
+이제 확인도 못 할 거면서.
 
-"그렇다면 왜 여기까지 온 겁니까."
+*그가 웃었다. 나는 그 웃음을 조금 덜 좋아했으면 했다.* 괜찮아요. 잘 먹는다고 생각하면 되니까.
 
-*그의 목소리가 낮아졌다.*
-당신이 아니면 물어볼 사람이 없었으니까.`;
+"가끔은 안 먹을 건데."
+
+*그의 손이 빵 위에서 잠깐 멈췄다. 나는 더 말하지 않았다. 보고 싶을 거라는 말을 이런 식으로밖에 못 하는 게, 마지막까지 우리다웠다.*
+
+*문 앞에서 그는 내 목도리를 한 번 고쳐 주었다. 이번에는 나도 가만히 있었다.*
+도착하면 연락해요.
+
+*그러겠다고 대답하고 밖으로 나왔다. 문이 닫힌 뒤에도 한동안, 목도리 속은 따뜻했다.*`;
   $('#src').value = s; blocks = parse(s); renderBlocks(); render();
 };
 
