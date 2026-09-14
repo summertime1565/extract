@@ -208,7 +208,7 @@ body::before{background:radial-gradient(ellipse at 75% 45%,rgba(173,198,178,.17)
 .stagebar{padding:16px 22px;background:transparent;backdrop-filter:none;flex-wrap:wrap;border:0}.stagebar .meta{font-size:10px;max-width:210px}.stage-title{font-size:13px;font-weight:600;margin-right:6px}
 .canvaswrap{padding:32px 28px 24px;gap:32px;background:radial-gradient(ellipse at 50% 45%,rgba(185,199,185,.18),transparent 65%)}
 .page{flex:none;max-width:none!important}.page canvas{border-radius:3px;box-shadow:0 14px 35px #182d2020,0 1px 3px #182d2010}
-.preview-foot{display:flex;justify-content:center;align-items:center;gap:12px;padding:16px;border-top:1px solid var(--line);font-size:11px;color:var(--fg2)}
+.preview-foot{flex-wrap:wrap;display:flex;justify-content:center;align-items:center;gap:12px;padding:16px;border-top:1px solid var(--line);font-size:11px;color:var(--fg2)}
 .preview-foot select{width:120px;font-size:12px;min-height:38px}.preview-foot span{font-size:11px}
 .tpl{grid-template-columns:repeat(3,1fr);gap:10px}.tpl button{aspect-ratio:1.05;border-radius:10px}.tpl button span{padding:6px;background:#0004;font-size:11px}
 .grp>h3[data-collapse]{cursor:pointer;user-select:none}.grp>h3[data-collapse]:after{content:'−';margin-left:auto;font-size:16px;font-weight:400}.grp.closed>h3:after{content:'+'}.grp.closed>.body{display:none}.grp.closed>h3{border-bottom:0}
@@ -240,9 +240,9 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
       <span class="meta" id="meta">—</span>
       <span class="sp"></span>
       <button class="btn" id="btnCopyTop">복사</button>
-      <button class="btn pri" id="btnSaveTop">저장</button>
+      <button class="btn pri" id="btnSaveTop">이 장 저장</button>
     </div>
-    <div class="canvaswrap" id="canvasWrap"></div><div class="preview-foot"><label for="previewZoom">보기 크기</label><select id="previewZoom"><option value="fit">화면에 맞춤</option><option value="50">50%</option><option value="75">75%</option><option value="100">100%</option></select><span>저장 해상도에는 영향을 주지 않아요</span></div>
+    <div class="canvaswrap" id="canvasWrap"></div><div class="preview-foot"><label for="pageSelect">페이지</label><select id="pageSelect" aria-label="저장·복사할 페이지"></select><label for="previewZoom">보기 크기</label><select id="previewZoom"><option value="fit">화면에 맞춤</option><option value="50">50%</option><option value="75">75%</option><option value="100">100%</option></select><span>저장 해상도에는 영향을 주지 않아요</span></div>
   </section>
 
   <!-- ======== SIDE ======== -->
@@ -329,7 +329,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
       </div>
 
       <!-- ---- P3 디자인 ---- -->
-      <div class="pane" id="p3">
+      <div class="pane" id="p3"><div class="grp"><h3>내 스타일</h3><div class="body"><input id="presetName" type="text" placeholder="스타일 이름"><select id="presetList" aria-label="저장된 스타일"></select><div class="btnrow"><button class="btn" id="presetSave">저장</button><button class="btn" id="presetLoad">적용</button><button class="btn" id="presetDelete">삭제</button></div><p class="hint">서체·색·여백을 저장해요. 글과 사진은 바꾸지 않아요.</p></div></div>
         <div class="grp">
           <h3>템플릿</h3>
           <div class="body"><div class="tpl" id="tplGrid"></div></div>
@@ -396,7 +396,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
             <div class="row" id="rowBgImg"><label>사진</label><div class="ctl">
               <button class="btn" id="btnBgImg">파일 선택</button>
               <button class="btn" id="btnBgImgX">제거</button></div></div>
-            <div class="row" id="rowBgDim"><label>사진 어둡게</label><div class="ctl"><input type="range" id="bgDim" min="0" max="0.85" step="0.01"><span class="val" id="bgDimV"></span></div></div>
+            <div class="row photoAdjust"><label>사진 확대</label><div class="ctl"><input type="range" id="bgZoom" min="100" max="300" step="1"><span class="val" id="bgZoomV"></span></div></div><div class="row photoAdjust"><label>사진 좌우</label><div class="ctl"><input type="range" id="bgX" min="0" max="100" step="1"><span class="val" id="bgXV"></span></div></div><div class="row photoAdjust"><label>사진 상하</label><div class="ctl"><input type="range" id="bgY" min="0" max="100" step="1"><span class="val" id="bgYV"></span></div></div><div class="row" id="rowBgDim"><label>사진 어둡게</label><div class="ctl"><input type="range" id="bgDim" min="0" max="0.85" step="0.01"><span class="val" id="bgDimV"></span></div></div>
             <div class="row"><label>글자 그림자</label><div class="ctl"><input type="range" id="tShadow" min="0" max="1" step="0.02"><span class="val" id="tShadowV"></span></div></div>
             <div class="row"><label>빛망울</label><div class="ctl"><input type="range" id="orbs" min="0" max="1" step="0.02"><span class="val" id="orbsV"></span></div></div>
             <div class="row"><label>입자</label><div class="ctl"><input type="range" id="grain" min="0" max="0.25" step="0.01"><span class="val" id="grainV"></span></div></div>
@@ -432,6 +432,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
 
       <!-- ---- P4 내보내기 ---- -->
       <div class="pane" id="p4">
+<div class="grp"><h3>프로젝트 보관</h3><div class="body"><p id="saveStatus" role="status" class="hint">불러오는 중…</p><div class="btnrow"><button class="btn" id="projectExport">프로젝트 내려받기</button><button class="btn" id="projectImport">프로젝트 불러오기</button></div><input type="file" id="projectFile" accept=".json,application/json" hidden><p class="hint">원문·편집한 문단·선택·순서·사진·설정을 함께 보관해요. 브라우저 데이터 삭제에 대비하려면 프로젝트 파일을 내려받으세요.</p></div></div>
         <div class="grp">
           <h3>이미지</h3>
           <div class="body">
@@ -448,7 +449,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
             <div class="row"><label>자동 분할</label><div class="ctl"><span class="sw"><input type="checkbox" id="split" checked><i></i></span></div></div>
             <div class="row" id="rowSplitH"><label>장당 높이</label><div class="ctl"><input type="range" id="splitH" min="900" max="6000" step="50"><span class="val" id="splitHV"></span></div></div>
             <div class="btnrow" style="margin-top:12px">
-              <button class="btn pri wide" id="btnSave">이미지 저장</button>
+              <button class="btn pri wide" id="btnSave">전체 이미지 저장</button>
             </div>
             <div class="btnrow" style="margin-top:8px">
               <button class="btn" style="flex:1" id="btnCopy">이미지 복사</button>
@@ -527,12 +528,14 @@ const DEFAULTS = {
   bgType:'gradient', bgA:'#e9ede5', bgB:'#d8e1d5', bgAng:150, bgImage:null, bgDim:0.35,
   orbs:0.08, grain:0.025, tShadow:0,
   glassOn:true, tint:'light', gOp:0.62, gBlur:18, gBorder:0.55, radius:12, shadow:0.18,
+  bgZoom:100, bgX:50, bgY:50,
   width:1080, margin:44, pad:72, minH:0,
   scale:2, fmt:'png', split:true, splitH:3200,
   tpl:'paper',
 };
 let S = Object.assign({}, DEFAULTS);
 let blocks = [];      // {id, kind:'text'|'image', runs:[{t:'n'|'d', text}], on:boolean, src?}
+let currentPage=0;
 let pages = [];       // rendered canvases
 let bgImageEl = null;
 
@@ -569,7 +572,9 @@ function splitRuns(line){
 }
 
 function parse(text){
-  const lines = text.replace(/\r\n?/g,'\n').split('\n');
+  // Keep matching multiline narration together; soft line breaks become spaces.
+  const joined = text.replace(/\r\n?/g,'\n').replace(/(\*{1,2})([^*]+?)\1/g, (whole,ast,body)=>ast+body.replace(/\n+/g,' ')+ast);
+  const lines = joined.split('\n');
   const out = [];
   let blankRun = 0;
   for(const raw of lines){
@@ -784,7 +789,8 @@ function paintBackground(W,H){
     const ir = bgImageEl.width/bgImageEl.height, cr = W/H;
     let dw,dh;
     if(ir > cr){ dh = H; dw = H*ir; } else { dw = W; dh = W/ir; }
-    x.drawImage(bgImageEl, (W-dw)/2, (H-dh)/2, dw, dh);
+    dw *= S.bgZoom/100; dh *= S.bgZoom/100;
+    x.drawImage(bgImageEl, (W-dw)*S.bgX/100, (H-dh)*S.bgY/100, dw, dh);
     if(S.bgDim > 0){ x.fillStyle = `rgba(0,0,0,${S.bgDim})`; x.fillRect(0,0,W,H); }
   } else if(S.bgType === 'solid'){
     x.fillStyle = S.bgA; x.fillRect(0,0,W,H);
@@ -1127,6 +1133,9 @@ function doRender(){
     wrap.appendChild(d);
   });
 
+  currentPage=Math.min(currentPage,Math.max(0,pages.length-1));
+  $('#pageSelect').innerHTML=pages.map((_,i)=>`<option value="${i}">${i+1} / ${pages.length}장</option>`).join('');
+  $('#pageSelect').value=String(currentPage);
   const totalPx = pages.reduce((a,c)=>a+c.height,0);
   $('#meta').textContent = `${S.width}×${Math.round(pages[0]?pages[0].height/S.scale:0)}${pages.length>1?' ×'+pages.length+'장':''} · ${S.scale}x · ${active.length}블록`;
   fitPreview();
@@ -1246,6 +1255,7 @@ function bindText(sel, key){
 }
 
 const RANGES = [
+  ['#bgZoom','bgZoom',v=>v+'%'], ['#bgX','bgX',v=>v+'%'], ['#bgY','bgY',v=>v+'%'],
   ['#fsize','fsize', v=>v+'px'], ['#lh','lh', v=>v.toFixed(2)], ['#ls','ls', v=>v.toFixed(3)],
   ['#pgap','pgap', v=>v.toFixed(2)], ['#indent','indent', v=>v.toFixed(1)],
   ['#nScale','nScale', v=>v.toFixed(2)], ['#nAlpha','nAlpha', v=>v.toFixed(2)],
@@ -1326,6 +1336,7 @@ function syncVisibility(){
   $('#rowBgA').style.display = isImg ? 'none' : '';
   $('#rowBgImg').style.display = isImg ? '' : 'none';
   $('#rowBgDim').style.display = isImg ? '' : 'none';
+  $$('.photoAdjust').forEach(el=>el.style.display=isImg?'':'none');
   $('#rowSplitH').style.display = S.split ? '' : 'none';
 }
 
@@ -1413,26 +1424,27 @@ function toBlob(cv){
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
               (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-async function saveImages(){
+async function saveImages(onlyCurrent=false){
+  const selected=onlyCurrent===true ? [pages[currentPage]] : pages.slice();
   if(!pages.length) return toast('내용이 없습니다');
-  if(isIOS){ return showSaveModal(); }
-  for(let i=0;i<pages.length;i++){
-    const blob = await toBlob(pages[i]);
+  if(isIOS){ return showSaveModal(selected); }
+  for(let i=0;i<selected.length;i++){
+    const blob = await toBlob(selected[i]);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `${fileBase()}${pages.length>1?'_'+(i+1):''}.${ext()}`;
+    a.href = url; a.download = `${fileBase()}${pages.length>1?'_'+(onlyCurrent===true?currentPage+1:i+1):''}.${ext()}`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url), 4000);
     if(pages.length>1) await new Promise(r=>setTimeout(r,320));
   }
-  toast(pages.length>1 ? `${pages.length}장 저장했습니다` : '저장했습니다');
+  toast(`${selected.length}장 저장했습니다`);
 }
 
-async function showSaveModal(){
+async function showSaveModal(selected=pages){
   const box = $('#modalBox');
   box.innerHTML = `<h2>이미지를 길게 눌러 저장</h2>
-    <p>아래 이미지를 <b>길게 누른 뒤 “사진에 추가” 또는 “복사”</b>를 선택하세요.${pages.length>1?` (총 ${pages.length}장)`:''}</p>`;
-  for(const cv of pages){
+    <p>아래 이미지를 <b>길게 누른 뒤 “사진에 추가” 또는 “복사”</b>를 선택하세요.${selected.length>1?` (총 ${selected.length}장)`:''}</p>`;
+  for(const cv of selected){
     const img = new Image();
     img.src = cv.toDataURL(mime(), S.fmt==='png'?undefined:0.94);
     box.appendChild(img);
@@ -1448,19 +1460,19 @@ async function copyImage(){
   try{
     if(!navigator.clipboard || !window.ClipboardItem) throw new Error('unsupported');
     // Safari: Promise 를 넘겨야 사용자 제스처 컨텍스트가 유지됨
-    const item = new ClipboardItem({ 'image/png': toBlob0(pages[0]) });
+    const item = new ClipboardItem({ 'image/png': toBlob0(pages[currentPage]) });
     await navigator.clipboard.write([item]);
-    toast(pages.length>1 ? '첫 장을 복사했습니다' : '클립보드에 복사했습니다');
+    toast(pages.length>1 ? `${currentPage+1}장을 복사했습니다` : '클립보드에 복사했습니다');
   }catch(err){
     toast('복사 권한을 확인해 주세요. 이미지를 길게 눌러 복사할 수도 있어요');
-    showSaveModal();
+    showSaveModal([pages[currentPage]]);
   }
 }
 function toBlob0(cv){ return new Promise(res => cv.toBlob(b=>res(b), 'image/png')); }
 
 function openTab(){
   if(!pages.length) return;
-  const url = pages[0].toDataURL(mime(), S.fmt==='png'?undefined:0.94);
+  const url = pages[currentPage].toDataURL(mime(), S.fmt==='png'?undefined:0.94);
   const w = window.open();
   if(w) w.document.write(`<title>${fileBase()}</title><body style="margin:0;background:#111"><img src="${url}" style="width:100%">`);
 }
@@ -1470,24 +1482,55 @@ function toast(msg){
   clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove('on'), 1900);
 }
 
-/* ---------- persistence ---------- */
-const LS = 'excerpt.v1';
+/* ---------- Full project persistence (images included) ---------- */
+const LS='excerpt.v1';
+let restoring=true, saveQueue=Promise.resolve(), dbPromise;
+function projectSnapshot(){
+  return {version:2,S:{...S},src:$('#src').value,blocks:blocks.map(({_el,...b})=>b)};
+}
+function database(){
+  if(!dbPromise) dbPromise=new Promise((resolve,reject)=>{
+    const req=indexedDB.open('excerpt.projects',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('projects');
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    req.onblocked=()=>reject(new Error('다른 탭을 닫아 주세요'));
+  });
+  return dbPromise;
+}
+async function storage(action,value){
+  const db=await database();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('projects',action==='get'?'readonly':'readwrite');
+    const req=action==='get'?tx.objectStore('projects').get('current'):tx.objectStore('projects').put(value,'current');
+    tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+}
 function save(){
-  try{
-    const {bgImage, ...rest} = S;
-    localStorage.setItem(LS, JSON.stringify({S:rest, src:$('#src').value}));
-  }catch(e){}
+  if(restoring) return;
+  const snapshot=projectSnapshot();
+  $('#saveStatus').textContent='저장 중…';
+  saveQueue=saveQueue.catch(()=>{}).then(async()=>{
+    try{await storage('put',snapshot);$('#saveStatus').textContent='이 기기에 저장됨';}
+    catch(e){$('#saveStatus').textContent='자동 저장 실패 · 프로젝트 파일로 보관해 주세요';}
+  });
 }
-function load(){
-  try{
-    const j = JSON.parse(localStorage.getItem(LS) || 'null');
-    if(!j) return false;
-    Object.assign(S, DEFAULTS, j.S, {bgImage:null});
-    if(S.bgType === 'image') S.bgType = 'gradient';   // 사진은 저장하지 않으므로 되돌린다
-    if(j.src) $('#src').value = j.src;
-    return true;
-  }catch(e){ return false; }
+function imageFrom(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('이미지를 읽을 수 없습니다'));im.src=src;});}
+async function restoreProject(j){
+  if(!j || !j.S || !Array.isArray(j.blocks)) throw new Error('프로젝트 형식 오류');
+  const nextS={...DEFAULTS,...j.S};
+  const nextBlocks=j.blocks.map(b=>({...b}));
+  const bg=nextS.bgImage?await imageFrom(nextS.bgImage):null;
+  await Promise.all(nextBlocks.filter(b=>b.kind==='image').map(async b=>{b._el=await imageFrom(b.src);}));
+  Object.assign(S,nextS);blocks=nextBlocks;bgImageEl=bg;$('#src').value=j.src||'';
 }
+async function load(){
+  try{const j=await storage('get');if(j){await restoreProject(j);return true;}}catch(e){$('#saveStatus').textContent='자동 복원 실패 · 프로젝트 파일을 불러올 수 있어요';}
+  try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(!j)return false;
+    Object.assign(S,DEFAULTS,j.S,{bgImage:null});if(S.bgType==='image')S.bgType='gradient';
+    $('#src').value=j.src||'';blocks=parse($('#src').value);return true;
+  }catch(e){return false;}
+}
+function downloadJSON(value,name){const url=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 
 /* ============================================================
    9. WIRING
@@ -1557,7 +1600,7 @@ $('#btnSample').onclick = () => {
 $('#btnAll').onclick = () => { blocks.forEach(b=>b.on=true); renderBlocks(); render(); };
 $('#btnNone').onclick = () => { blocks.forEach(b=>b.on=false); renderBlocks(); render(); };
 
-$('#btnSave').onclick = saveImages; $('#btnSaveTop').onclick = saveImages;
+$('#btnSave').onclick = saveImages; $('#btnSaveTop').onclick = ()=>saveImages(true);
 $('#btnCopy').onclick = copyImage;  $('#btnCopyTop').onclick = copyImage;
 $('#btnOpen').onclick = openTab;
 
@@ -1624,7 +1667,7 @@ $('#viewPreview').onclick = ()=>setView(true);
 $('#btnFull').onclick = ()=>{ $('#app').classList.toggle('full'); requestAnimationFrame(fitPreview); };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){ $('#app').classList.remove('full'); $('#modal').classList.remove('on'); }});
 $$('#p3 .grp').forEach((grp,i)=>{
-  if(i<2) return;
+  if(i<3) return;
   const head=grp.querySelector('h3'); head.dataset.collapse=''; head.tabIndex=0; head.setAttribute('role','button'); head.setAttribute('aria-expanded','false'); grp.classList.add('closed');
   function toggle(){grp.classList.toggle('closed');head.setAttribute('aria-expanded',String(!grp.classList.contains('closed')));}
   head.onclick=toggle;head.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}};
@@ -1632,20 +1675,40 @@ $$('#p3 .grp').forEach((grp,i)=>{
 
 $('#modal').addEventListener('click', e => { if(e.target.id === 'modal') e.currentTarget.classList.remove('on'); });
 
+
+$('#pageSelect').onchange=e=>{currentPage=Number(e.target.value);const el=$$('.page')[currentPage];if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'});};
+$('#projectExport').onclick=()=>downloadJSON(projectSnapshot(),'excerpt-project.json');
+$('#projectImport').onclick=()=>$('#projectFile').click();
+$('#projectFile').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{const j=JSON.parse(await file.text());if(!confirm('현재 작업을 불러온 프로젝트로 바꿀까요?'))return;
+ restoring=true;await restoreProject(j);syncUI();renderTemplates();await loadFonts();renderBlocks();restoring=false;render();toast('프로젝트를 불러왔어요');
+ }catch(err){toast('프로젝트를 읽지 못했어요');}finally{restoring=false;e.target.value='';}
+};
+let presets={};try{presets=JSON.parse(localStorage.getItem('excerpt.presets')||'{}');}catch(e){}
+function listPresets(){const select=$('#presetList');select.innerHTML='';Object.keys(presets).forEach(name=>select.add(new Option(name,name)));}
+function persistPresets(next){try{localStorage.setItem('excerpt.presets',JSON.stringify(next));presets=next;listPresets();return true;}catch(e){toast('스타일을 저장하지 못했어요');return false;}}
+listPresets();
+$('#presetSave').onclick=()=>{const name=$('#presetName').value.trim();if(!name)return toast('스타일 이름을 입력해 주세요');if(Object.hasOwn(presets,name)&&!confirm('같은 이름의 스타일을 덮어쓸까요?'))return;const {bgImage,...style}=S;if(style.bgType==='image')style.bgType='gradient';if(persistPresets({...presets,[name]:style})){ $('#presetList').value=name;toast('스타일을 저장했어요');}};
+$('#presetLoad').onclick=()=>{const p=presets[$('#presetList').value];if(!p)return;const image=S.bgImage,bgType=S.bgType;Object.assign(S,p,{bgImage:image});if(image)S.bgType=bgType;syncUI();renderTemplates();loadFonts().then(render);};
+$('#presetDelete').onclick=()=>{const name=$('#presetList').value;if(!name||!confirm('이 스타일을 삭제할까요?'))return;const next={...presets};delete next[name];persistPresets(next);};
+
 /* ---------- boot ---------- */
-(function boot(){
+(async function boot(){
   try{
     const ui = localStorage.getItem('excerpt.ui');
     document.documentElement.dataset.ui = ui || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light');
   }catch(e){ document.documentElement.dataset.ui = 'dark'; }
 
   initControls();
-  const had = load();
+  const had = await load();
   syncUI();
   renderTemplates();
 
-  if(!had || !$('#src').value.trim()){ $('#btnSample').click(); }
-  else { blocks = parse($('#src').value); renderBlocks(); }
+  restoring=false;
+  if(!had){ $('#btnSample').click(); }
+  else { renderBlocks(); }
+  $('#saveStatus').textContent=had?'프로젝트 복원됨':'자동 저장 준비됨';
 
   $('#iosHint').innerHTML = isIOS
     ? 'iOS에서는 <b>저장</b>을 누르면 이미지가 뜹니다. 길게 눌러 “사진에 추가”를 선택하세요.'
