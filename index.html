@@ -292,8 +292,8 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
               </select></div></div>
             <div class="row"><label>기존 따옴표</label><div class="ctl">
               <div class="seg" id="segExisting">
-                <button data-v="keep" aria-pressed="true">그대로 둠</button>
-                <button data-v="convert" aria-pressed="false">위 기호로 통일</button>
+                <button data-v="keep" aria-pressed="true">원문 유지</button>
+                <button data-v="convert" aria-pressed="false">선택 기호로 통일</button>
               </div></div></div>
             <div class="row"><label>지문 별표</label><div class="ctl">
               <div class="seg" id="segAst">
@@ -305,7 +305,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
                 <button data-v="merge" aria-pressed="true">문단 간격으로</button>
                 <button data-v="keep" aria-pressed="false">빈 줄 유지</button>
               </div></div></div>
-            <p class="hint">이미 <b>"…"</b> 로 감싸진 대사에는 따옴표를 덧붙이지 않습니다. <b>**굵게**</b> 도 지문으로 인식해 처리합니다.</p>
+            <p class="hint">따옴표 종류를 바꾸면 기존 대사의 바깥 따옴표도 함께 통일합니다. 원래 기호를 남기려면 <b>원문 유지</b>를 선택하세요. 지문 속 인용과 대사 안의 중첩 인용은 유지합니다. <b>**굵게**</b>도 지문으로 처리합니다.</p>
           </div>
         </div>
       </div>
@@ -584,24 +584,45 @@ function parse(text){
   return out;
 }
 
-/** run 에 따옴표 규칙 적용 → 최종 표시 문자열 */
-function decorate(run){
-  let t = run.text.trim();
-  if(run.t === 'n'){
-    return S.ast === 'keep' ? (run.ast||'*') + t + (run.ast||'*') : t;
-  }
-  const pair = QUOTE_PAIRS[S.quote];
-  const first = t[0], lastc = t[t.length-1];
-  const wrapped = OPEN_Q.includes(first) && CLOSE_Q.includes(lastc) && t.length > 1;
-  if(wrapped){
-    if(S.existing === 'convert' && pair){
-      return pair[0] + t.slice(1,-1).trim() + pair[1];
+/** Find complete outer dialogue quotes; nested quotations remain content. */
+function dialogueParts(text){
+  const pairs = {'"':'"', "'":"'", '“':'”', '‘':'’', '「':'」', '『':'』', '«':'»', '‹':'›'};
+  const apostrophe = i => /[\p{L}\p{N}]/u.test(text[i-1]||'') && /[\p{L}\p{N}]/u.test(text[i+1]||'');
+  const parts=[]; let plainStart=0;
+  for(let i=0;i<text.length;i++){
+    const open=text[i], close=pairs[open];
+    if(!close || ((open==="'" || open==='‘') && apostrophe(i))) continue;
+    let end=-1, depth=1;
+    for(let j=i+1;j<text.length;j++){
+      if((text[j]==="'" || text[j]==='’') && apostrophe(j)) continue;
+      if(open!==close && text[j]===open) depth++;
+      if(text[j]===close && --depth===0){end=j;break;}
     }
-    if(S.quote === 'none') return t.slice(1,-1).trim();
-    return t;                       // 이미 감싸져 있으면 덧붙이지 않음
+    if(end<0) continue;
+    if(i>plainStart) parts.push({quoted:false,text:text.slice(plainStart,i)});
+    parts.push({quoted:true,text:text.slice(i,end+1),inner:text.slice(i+1,end)});
+    i=end;plainStart=end+1;
   }
-  if(!pair) return t;               // quote === 'none'
-  return pair[0] + t + pair[1];
+  if(plainStart<text.length) parts.push({quoted:false,text:text.slice(plainStart)});
+  return parts;
+}
+
+/** Apply only outer dialogue punctuation, never quoted words inside narration. */
+function decorate(run){
+  const t=run.text.trim();
+  if(!t) return '';
+  if(run.t==='n') return S.ast==='keep' ? (run.ast||'*')+t+(run.ast||'*') : t;
+  const pair=QUOTE_PAIRS[S.quote];
+  const wrap = value => pair ? pair[0]+value+pair[1] : value;
+  return dialogueParts(t).map(part=>{
+    if(part.quoted){
+      if(S.quote==='none') return part.inner;
+      return S.existing==='convert' ? wrap(part.inner) : part.text;
+    }
+    if(!part.text.trim() || /^[\s.,!?;:…。、！？]+$/u.test(part.text)) return part.text;
+    const leading=part.text.match(/^\s*/)[0], trailing=part.text.match(/\s*$/)[0];
+    return leading+wrap(part.text.trim())+trailing;
+  }).join('');
 }
 
 function plainText(){
@@ -1260,7 +1281,6 @@ function initControls(){
   };
   bindColorPair('#bgA','#bgAT','bgA'); bindColorPair('#bgB','#bgBT','bgB');
 
-  bindSeg('#quote','quote', () => renderBlocks());
   bindSeg('#segExisting','existing');
   bindSeg('#segAst','ast');
   bindSeg('#segBlank','blank', () => { blocks = parse($('#src').value); renderBlocks(); });
@@ -1269,7 +1289,12 @@ function initControls(){
   bindSeg('#segTint','tint');
   bindSeg('#segScale','scale');
   bindSeg('#segFmt','fmt');
-  $('#quote').addEventListener('change', e => { S.quote = e.target.value; renderBlocks(); render(); });
+  $('#quote').addEventListener('change', e => {
+    S.quote=e.target.value;
+    S.existing='convert';
+    syncSeg('#segExisting',S.existing);
+    renderBlocks(); render();
+  });
 
   // tabs
   $$('.tab').forEach(t => t.addEventListener('click', () => {
