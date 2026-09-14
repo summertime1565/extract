@@ -250,6 +250,8 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
     <div class="brand">
       <div class="dot"></div>
       <h1>발췌<small>EXCERPT</small></h1>
+      <button class="iconbtn" id="undoEdit" title="되돌리기" aria-label="되돌리기" disabled>↶</button>
+      <button class="iconbtn" id="redoEdit" title="다시 실행" aria-label="다시 실행" disabled>↷</button>
       <span class="sp"></span>
       <button class="iconbtn" id="btnUI" title="앱 테마">◐</button>
     </div>
@@ -919,6 +921,9 @@ function renderPage(lines, contentW, pageIdx, total){
   const W = S.width;
   const H = Math.round(panelH + M*2);
 
+  if(!Number.isFinite(W*H*scale) || W*scale>8192 || H*scale>8192 || W*H*scale*scale>16000000)
+    throw new Error('이미지가 너무 커요. 자동 분할을 켜고 장당 높이·해상도를 낮춰 주세요.');
+
   const cv = document.createElement('canvas');
   cv.width = Math.round(W*scale); cv.height = Math.round(H*scale);
   const ctx = cv.getContext('2d');
@@ -1084,14 +1089,18 @@ function imageBlockHeight(b, contentW){
 
 let rafId = 0;
 function render(){
+  if(!restoring){ rememberEdit(); save(); }
   cancelAnimationFrame(rafId);
-  rafId = requestAnimationFrame(doRender);
+  rafId = requestAnimationFrame(()=>{
+    try{ doRender(); }
+    catch(e){ pages=[]; $('#canvasWrap').textContent=e.message || '미리보기를 만들지 못했어요. 해상도를 낮춰 주세요.'; toast('출력 크기를 줄여 주세요. 원문은 유지됩니다.'); }
+  });
 }
 
 function doRender(){
   const active = blocks.filter(b => b.on);
   const contentW = S.width - S.margin*2 - S.pad*2;
-  if(contentW < 80){ return; }
+  if(contentW < 80){ throw new Error('본문 폭이 너무 좁아요. 여백을 줄여 주세요.'); }
   const lines = layoutText(active, contentW);
 
   // 원본 gapBefore 반영
@@ -1117,7 +1126,16 @@ function doRender(){
     if(!chunks.length) chunks = [[]];
   }
 
-  pages = chunks.map((ck, i) => renderPage(ck, contentW, i, chunks.length));
+  if(chunks.length>30) throw new Error('30장을 넘는 글은 나누어 작업해 주세요. 원문은 유지됩니다.');
+  pages = [];
+  $('#canvasWrap').replaceChildren();
+  let pixels=0;
+  pages = chunks.map((ck, i) => {
+    const cv=renderPage(ck, contentW, i, chunks.length);
+    pixels+=cv.width*cv.height;
+    if(pixels>40000000) throw new Error('전체 이미지가 너무 커요. 해상도를 낮추거나 발췌 분량을 줄여 주세요.');
+    return cv;
+  });
 
   const wrap = $('#canvasWrap');
   wrap.innerHTML = '';
@@ -1139,7 +1157,6 @@ function doRender(){
   const totalPx = pages.reduce((a,c)=>a+c.height,0);
   $('#meta').textContent = `${S.width}×${Math.round(pages[0]?pages[0].height/S.scale:0)}${pages.length>1?' ×'+pages.length+'장':''} · ${S.scale}x · ${active.length}블록`;
   fitPreview();
-  save();
 }
 
 /* ============================================================
@@ -1484,9 +1501,37 @@ function toast(msg){
 
 /* ---------- Full project persistence (images included) ---------- */
 const LS='excerpt.v1';
-let restoring=true, saveQueue=Promise.resolve(), dbPromise;
+let restoring=true, saveQueue=Promise.resolve(), dbPromise, protectStoredProject=false;
+let history=[], historyAt=-1, historyBusy=false, lastEditTime=0;
+function historyButtons(){
+  $('#undoEdit').disabled=historyBusy || historyAt<=0;
+  $('#redoEdit').disabled=historyBusy || historyAt>=history.length-1;
+}
+function rememberEdit(){
+  if(historyBusy) return;
+  const snapshot=JSON.stringify(projectSnapshot());
+  if(history[historyAt]===snapshot) return;
+  const now=Date.now();
+  const typing=/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName||'');
+  const merge=typing && historyAt>0 && historyAt===history.length-1 && now-lastEditTime<650;
+  history=history.slice(0,historyAt+1);
+  if(merge) history[historyAt]=snapshot;
+  else {history.push(snapshot);historyAt++;}
+  while(history.length>2 && (history.length>31 || history.reduce((n,s)=>n+s.length,0)>12000000)){history.shift();historyAt--;}
+  lastEditTime=now;historyButtons();
+}
+async function travelHistory(delta){
+  rememberEdit();
+  const target=historyAt+delta;
+  if(historyBusy || target<0 || target>=history.length)return;
+  historyBusy=true;restoring=true;historyButtons();
+  $('#app').inert=true;
+  try{await restoreProject(JSON.parse(history[target]));historyAt=target;syncUI();renderTemplates();renderBlocks();await loadFonts();}
+  catch(e){toast('이전 상태를 복원하지 못했어요');}
+  finally{restoring=false;$('#app').inert=false;render();historyBusy=false;lastEditTime=0;historyButtons();}
+}
 function projectSnapshot(){
-  return {version:2,S:{...S},src:$('#src').value,blocks:blocks.map(({_el,...b})=>b)};
+  return {version:2,S:{...S},src:$('#src').value,blocks:blocks.map(({_el,...b})=>({...b,runs:b.runs?.map(r=>({...r}))}))};
 }
 function database(){
   if(!dbPromise) dbPromise=new Promise((resolve,reject)=>{
@@ -1506,12 +1551,12 @@ async function storage(action,value){
   });
 }
 function save(){
-  if(restoring) return;
+  if(restoring || protectStoredProject) return;
   const snapshot=projectSnapshot();
   $('#saveStatus').textContent='저장 중…';
   saveQueue=saveQueue.catch(()=>{}).then(async()=>{
     try{await storage('put',snapshot);$('#saveStatus').textContent='이 기기에 저장됨';}
-    catch(e){$('#saveStatus').textContent='자동 저장 실패 · 프로젝트 파일로 보관해 주세요';}
+    catch(e){$('#saveStatus').textContent='자동 저장 실패 · 프로젝트 파일로 보관해 주세요';toast('자동 저장 실패 — 내보내기에서 프로젝트를 내려받아 주세요');}
   });
 }
 function imageFrom(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('이미지를 읽을 수 없습니다'));im.src=src;});}
@@ -1524,7 +1569,7 @@ async function restoreProject(j){
   Object.assign(S,nextS);blocks=nextBlocks;bgImageEl=bg;$('#src').value=j.src||'';
 }
 async function load(){
-  try{const j=await storage('get');if(j){await restoreProject(j);return true;}}catch(e){$('#saveStatus').textContent='자동 복원 실패 · 프로젝트 파일을 불러올 수 있어요';}
+  try{const j=await storage('get');if(j){await restoreProject(j);return true;}}catch(e){protectStoredProject=true;$('#saveStatus').textContent='복원 실패 · 기존 저장을 보호하기 위해 자동 저장을 중지했어요. 프로젝트 파일로 보관해 주세요.';}
   try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(!j)return false;
     Object.assign(S,DEFAULTS,j.S,{bgImage:null});if(S.bgType==='image')S.bgType='gradient';
     $('#src').value=j.src||'';blocks=parse($('#src').value);return true;
@@ -1694,6 +1739,12 @@ $('#presetLoad').onclick=()=>{const p=presets[$('#presetList').value];if(!p)retu
 $('#presetDelete').onclick=()=>{const name=$('#presetList').value;if(!name||!confirm('이 스타일을 삭제할까요?'))return;const next={...presets};delete next[name];persistPresets(next);};
 
 /* ---------- boot ---------- */
+$('#undoEdit').onclick=()=>travelHistory(-1);
+$('#redoEdit').onclick=()=>travelHistory(1);
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey) || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)return;
+  if(e.key.toLowerCase()==='z'){e.preventDefault();travelHistory(e.shiftKey?1:-1);}
+});
 (async function boot(){
   try{
     const ui = localStorage.getItem('excerpt.ui');
@@ -1708,7 +1759,8 @@ $('#presetDelete').onclick=()=>{const name=$('#presetList').value;if(!name||!con
   restoring=false;
   if(!had){ $('#btnSample').click(); }
   else { renderBlocks(); }
-  $('#saveStatus').textContent=had?'프로젝트 복원됨':'자동 저장 준비됨';
+  rememberEdit();
+  if(!protectStoredProject) $('#saveStatus').textContent=had?'프로젝트 복원됨':'자동 저장 준비됨';
 
   $('#iosHint').innerHTML = isIOS
     ? 'iOS에서는 <b>저장</b>을 누르면 이미지가 뜹니다. 길게 눌러 “사진에 추가”를 선택하세요.'
