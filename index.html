@@ -401,8 +401,9 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
               <button class="btn" id="btnBgImgX">제거</button></div></div>
             <div class="row photoAdjust"><label>사진 확대</label><div class="ctl"><input type="range" id="bgZoom" min="100" max="300" step="1"><span class="val" id="bgZoomV"></span></div></div><div class="row photoAdjust"><label>사진 좌우</label><div class="ctl"><input type="range" id="bgX" min="0" max="100" step="1"><span class="val" id="bgXV"></span></div></div><div class="row photoAdjust"><label>사진 상하</label><div class="ctl"><input type="range" id="bgY" min="0" max="100" step="1"><span class="val" id="bgYV"></span></div></div><div class="row" id="rowBgDim"><label>사진 어둡게</label><div class="ctl"><input type="range" id="bgDim" min="0" max="0.85" step="0.01"><span class="val" id="bgDimV"></span></div></div>
             <div class="row"><label>글자 그림자</label><div class="ctl"><input type="range" id="tShadow" min="0" max="1" step="0.02"><span class="val" id="tShadowV"></span></div></div>
-            <div class="row"><label>빛망울</label><div class="ctl"><input type="range" id="orbs" min="0" max="1" step="0.02"><span class="val" id="orbsV"></span></div></div>
+            <div class="row"><label>색 번짐</label><div class="ctl"><input type="range" id="orbs" min="0" max="1" step="0.02"><span class="val" id="orbsV"></span></div></div>
             <div class="row"><label>입자</label><div class="ctl"><input type="range" id="grain" min="0" max="0.25" step="0.01"><span class="val" id="grainV"></span></div></div>
+            <p class="hint"><b>색 번짐</b>은 배경에 은은한 여러 색의 빛을 더합니다. 슬라이더를 0으로 두면 완전히 꺼집니다.</p>
           </div>
         </div>
 
@@ -811,7 +812,7 @@ function paintBackground(W,H){
     x.fillStyle = g; x.fillRect(0,0,W,H);
   }
 
-  // 빛망울 — 유리 패널이 흐릴 때 실제로 보이는 요소
+  // 색 번짐 — 유리 패널이 흐릴 때 실제로 보이는 요소
   if(S.orbs > 0){
     const seed = [[0.16,0.12,0.42,'#7c5cff'],[0.86,0.24,0.34,'#00d4ff'],[0.62,0.88,0.40,'#ff5aa0'],[0.3,0.62,0.3,'#ffd166']];
     seed.forEach(([px,py,pr,col])=>{
@@ -1287,7 +1288,7 @@ const RANGES = [
   ['#pgap','pgap', v=>v.toFixed(2)], ['#indent','indent', v=>v.toFixed(1)],
   ['#nScale','nScale', v=>v.toFixed(2)], ['#nAlpha','nAlpha', v=>v.toFixed(2)],
   ['#bgAng','bgAng', v=>v+'°'], ['#bgDim','bgDim', v=>v.toFixed(2)],
-  ['#orbs','orbs', v=>v.toFixed(2)], ['#grain','grain', v=>v.toFixed(2)],
+  ['#orbs','orbs', v=>v ? v.toFixed(2) : '없음'], ['#grain','grain', v=>v.toFixed(2)],
   ['#tShadow','tShadow', v=> v ? v.toFixed(2) : '없음'],
   ['#gOp','gOp', v=>v.toFixed(2)], ['#gBlur','gBlur', v=>v+'px'], ['#gBorder','gBorder', v=>v.toFixed(2)],
   ['#radius','radius', v=>v+'px'], ['#shadow','shadow', v=>v.toFixed(2)],
@@ -1389,8 +1390,11 @@ function syncUI(){
 
 const TEMPLATES = {
   paper: {name:'여백',css:'linear-gradient(150deg,#e9ede5,#d8e1d5)',s:{bgType:'gradient',bgA:'#e9ede5',bgB:'#d8e1d5',tint:'light',gOp:0.62,gBlur:18,gBorder:0.55,orbs:0.08,grain:0.025,radius:12,shadow:0.18,glassOn:true,nCustom:false,dCustom:false,weight:'400'}},
+  glass:    {name:'유리', css:'linear-gradient(145deg,#edf6fb,#d6e8f2)', s:{bgType:'gradient',bgA:'#edf6fb',bgB:'#d6e8f2',bgAng:145,tint:'light',gOp:0.30,gBlur:48,gBorder:0.88,orbs:0.16,grain:0.01,tShadow:0,font:'"Noto Sans KR"',fontTitle:'"Noto Sans KR"',radius:48,glassOn:true,nCustom:true,nColor:'#637784',dCustom:true,dColor:'#172933',weight:'400',shadow:0.16}},
+  window:   {name:'창', css:'linear-gradient(145deg,#1559a8,#7353c7)', s:{bgType:'gradient',bgA:'#0f4f97',bgB:'#6947b7',bgAng:145,tint:'dark',gOp:0.18,gBlur:58,gBorder:0.48,orbs:0.34,grain:0.025,tShadow:0.18,font:'"IBM Plex Sans KR"',fontTitle:'"Noto Sans KR"',radius:20,glassOn:true,nCustom:true,nColor:'#c8d8ec',dCustom:true,dColor:'#f7f9ff',weight:'400',shadow:0.24}},
   aurora:   {name:'오로라', css:'linear-gradient(150deg,#141a2e,#2a1a3e)', s:{bgType:'gradient',bgA:'#141a2e',bgB:'#2a1a3e',bgAng:150,tint:'light',gOp:0.10,gBlur:34,gBorder:0.35,orbs:0.55,grain:0.06,font:'"Noto Serif KR"',fontTitle:'"Nanum Myeongjo"',radius:38,glassOn:true,nCustom:false,dCustom:false,weight:'400'}},
   ink:      {name:'먹지', css:'linear-gradient(160deg,#f6f3ec,#e8e2d5)', s:{bgType:'gradient',bgA:'#f6f3ec',bgB:'#e6dfd0',bgAng:160,tint:'light',gOp:0.34,gBlur:0,gBorder:0.5,orbs:0,grain:0.12,font:'"Nanum Myeongjo"',fontTitle:'"Song Myung"',radius:6,glassOn:true,nCustom:true,nColor:'#6b6255',dCustom:true,dColor:'#22201c',weight:'400',shadow:0.25}},
+  letter:   {name:'편지', css:'linear-gradient(165deg,#fbf3df,#ead9b8)', s:{bgType:'gradient',bgA:'#fbf3df',bgB:'#ead9b8',bgAng:165,tint:'light',gOp:0.12,gBlur:0,gBorder:0.32,orbs:0,grain:0.10,tShadow:0,font:'"Gowun Batang"',fontTitle:'"Nanum Myeongjo"',radius:3,glassOn:true,nCustom:true,nColor:'#806f58',dCustom:true,dColor:'#352d24',weight:'400',shadow:0.12,margin:30,pad:94}},
   midnight: {name:'심야', css:'linear-gradient(200deg,#05070d,#101826)', s:{bgType:'gradient',bgA:'#05070d',bgB:'#101826',bgAng:200,tint:'dark',gOp:0.18,gBlur:40,gBorder:0.22,orbs:0.35,grain:0.05,font:'"Gowun Batang"',fontTitle:'"Hahmlet"',radius:28,glassOn:true,nCustom:false,dCustom:false,weight:'400'}},
   sakura:   {name:'벚', css:'linear-gradient(140deg,#ffe9f0,#e9e4ff)', s:{bgType:'gradient',bgA:'#ffe9f0',bgB:'#e4e6ff',bgAng:140,tint:'light',gOp:0.42,gBlur:30,gBorder:0.6,orbs:0.7,grain:0.04,font:'"Gowun Batang"',fontTitle:'"Gowun Dodum"',radius:42,glassOn:true,nCustom:true,nColor:'#8a6b84',dCustom:true,dColor:'#3a2b3c',weight:'400'}},
   glacier:  {name:'빙하', css:'linear-gradient(135deg,#dff1ff,#b9d9ef)', s:{bgType:'gradient',bgA:'#dff1ff',bgB:'#a9cbe8',bgAng:135,tint:'light',gOp:0.38,gBlur:36,gBorder:0.75,orbs:0.5,grain:0.03,font:'"IBM Plex Sans KR"',fontTitle:'"Noto Sans KR"',radius:34,glassOn:true,nCustom:true,nColor:'#4b6a80',dCustom:true,dColor:'#14293a',weight:'400'}},
