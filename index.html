@@ -139,6 +139,7 @@ html[data-ui="dark"] .blk{background:rgba(255,255,255,.04)}
 .blk .txt:focus{box-shadow:none;border:none}
 .blk.img{padding:8px;display:flex;align-items:center;gap:9px}
 .blk.img img{width:46px;height:46px;object-fit:cover;border-radius:8px;flex:0 0 46px}
+.blk.img .no{font-size:10.5px;color:var(--fg2);font-variant-numeric:tabular-nums;min-width:18px;text-align:center}
 .badge{font-size:10px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);color:var(--fg2)}
 
 /* ---------- stage ---------- */
@@ -160,7 +161,7 @@ html[data-ui="dark"] .blk{background:rgba(255,255,255,.04)}
 .modal .box{max-width:min(560px,94vw);max-height:88dvh;overflow:auto;background:var(--glass2);
   border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow);
   backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
-.modal .box img{width:100%;border-radius:12px;display:block;margin:0 0 12px}
+.modal .box img{width:100%;border-radius:12px;display:block;margin:0 0 12px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .modal h2{margin:0 0 6px;font-size:15px}
 .modal p{margin:0 0 12px;font-size:12.5px;color:var(--fg2);line-height:1.6}
 
@@ -270,7 +271,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
         <div class="grp">
           <h3>원문 붙여넣기 <span class="sp"></span><button class="btn" id="btnSample" style="padding:3px 8px;font-size:11px">예시</button></h3>
           <div class="body">
-            <textarea id="src" rows="12" placeholder="케이브덕 대화를 그대로 붙여넣으세요.&#10;&#10;*그가 놀랐다.*&#10;정말입니까?"></textarea>
+            <textarea id="src" rows="12" placeholder="AI 채팅 대화를 그대로 붙여넣으세요.&#10;&#10;*그가 놀랐다.*&#10;정말입니까?"></textarea>
             <div class="btnrow" style="margin-top:10px">
               <button class="btn" id="btnPaste">클립보드에서</button>
               <button class="btn" id="btnClear">비우기</button>
@@ -497,7 +498,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
 <script>
 "use strict";
 /* ============================================================
-   발췌 · Excerpt  —  CaveDuck log → typeset image
+   발췌 · Excerpt  —  AI chat log → typeset image
    미리보기와 출력물이 동일한 canvas 파이프라인을 씁니다.
    ============================================================ */
 
@@ -906,9 +907,10 @@ function renderPage(lines, contentW, pageIdx, total){
   }
   let body = 0;
   lines.forEach((ln, i) => {
-    if(ln.image){ body += imageBlockHeight(ln.image, contentW) + S.fsize*S.pgap; return; }
+    // 이미지도 하나의 문단으로 취급해 앞뒤 블록 경계에 같은 호흡을 준다.
     if(ln.first && i > 0) body += S.fsize * S.pgap;
     if(ln.first && ln.gapBefore) body += S.fsize * S.pgap * ln.gapBefore;
+    if(ln.image){ body += imageBlockHeight(ln.image, contentW); return; }
     body += ln.h;
   });
   let foot = 0;
@@ -1031,6 +1033,8 @@ function renderPage(lines, contentW, pageIdx, total){
   }
 
   lines.forEach((ln, i) => {
+    if(ln.first && i > 0) y += S.fsize * S.pgap;
+    if(ln.first && ln.gapBefore) y += S.fsize * S.pgap * ln.gapBefore;
     if(ln.image){
       const h = imageBlockHeight(ln.image, contentW);
       if(ln.image._el){
@@ -1043,10 +1047,9 @@ function renderPage(lines, contentW, pageIdx, total){
         ctx.drawImage(im, cx0+(contentW-dw)/2, y+(h-dh)/2, dw, dh);
         ctx.restore();
       }
-      y += h + S.fsize*S.pgap;
+      y += h;
       return;
     }
-    if(ln.first && i > 0) y += S.fsize * S.pgap;
     y += S.fsize * (S.lh * 0.78);   // baseline
     let x = cx0 + (ln.indent || 0);
     let extra = 0;
@@ -1117,8 +1120,9 @@ function doRender(){
     chunks = [];
     let cur = [], h = headH;
     lines.forEach((ln, i) => {
-      const lh = ln.image ? imageBlockHeight(ln.image, contentW) + S.fsize*S.pgap
-                          : ln.h + (ln.first && i>0 ? S.fsize*S.pgap : 0);
+      const blockGap = (ln.first && i>0 ? S.fsize*S.pgap : 0) +
+                       (ln.first && ln.gapBefore ? S.fsize*S.pgap*ln.gapBefore : 0);
+      const lh = (ln.image ? imageBlockHeight(ln.image, contentW) : ln.h) + blockGap;
       if(h + lh > budget && cur.length){ chunks.push(cur); cur = []; h = 0; }
       cur.push(ln); h += lh;
     });
@@ -1175,6 +1179,7 @@ function renderBlocks(){
     el.className = 'blk' + (b.on ? '' : ' off') + (b.kind==='image' ? ' img' : '');
     if(b.kind === 'image'){
       el.innerHTML = `<input type="checkbox" class="chk" ${b.on?'checked':''}>
+        <span class="no">${i+1}</span>
         <img src="${b.src}" alt="">
         <span class="badge">이미지</span><span style="flex:1"></span>
         <button class="btn" style="padding:4px 8px;font-size:11px" data-act="up">↑</button>
@@ -1444,7 +1449,7 @@ const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
 async function saveImages(onlyCurrent=false){
   const selected=onlyCurrent===true ? [pages[currentPage]] : pages.slice();
   if(!pages.length) return toast('내용이 없습니다');
-  if(isIOS){ return showSaveModal(selected); }
+  if(isIOS){ return shareOrSaveImages(selected, onlyCurrent); }
   for(let i=0;i<selected.length;i++){
     const blob = await toBlob(selected[i]);
     const url = URL.createObjectURL(blob);
@@ -1457,10 +1462,29 @@ async function saveImages(onlyCurrent=false){
   toast(`${selected.length}장 저장했습니다`);
 }
 
+async function shareOrSaveImages(selected, onlyCurrent=false){
+  try{
+    if(!navigator.share || typeof File === 'undefined') throw new Error('unsupported');
+    const files=[];
+    for(let i=0;i<selected.length;i++){
+      const blob=await toBlob(selected[i]);
+      const pageNo=onlyCurrent===true ? currentPage+1 : i+1;
+      const suffix=pages.length>1 ? `_${pageNo}` : '';
+      files.push(new File([blob], `${fileBase()}${suffix}.${ext()}`, {type:mime()}));
+    }
+    if(navigator.canShare && !navigator.canShare({files})) throw new Error('unsupported');
+    await navigator.share({files, title:S.title.trim() || '발췌 이미지'});
+    toast(files.length>1 ? `${files.length}장을 저장·공유할 수 있어요` : '저장·공유 메뉴를 열었어요');
+  }catch(err){
+    if(err && err.name === 'AbortError') return;
+    showSaveModal(selected);
+  }
+}
+
 async function showSaveModal(selected=pages){
   const box = $('#modalBox');
-  box.innerHTML = `<h2>이미지를 길게 눌러 저장</h2>
-    <p>아래 이미지를 <b>길게 누른 뒤 “사진에 추가” 또는 “복사”</b>를 선택하세요.${selected.length>1?` (총 ${selected.length}장)`:''}</p>`;
+  box.innerHTML = `<h2>이미지 저장</h2>
+    <p>이 브라우저에서는 저장·공유 메뉴를 바로 열 수 없어요. 아래 이미지를 <b>길게 눌러 “사진에 추가”</b>를 선택하세요.${selected.length>1?` (총 ${selected.length}장)`:''}</p>`;
   for(const cv of selected){
     const img = new Image();
     img.src = cv.toDataURL(mime(), S.fmt==='png'?undefined:0.94);
@@ -1763,7 +1787,7 @@ document.addEventListener('keydown',e=>{
   if(!protectStoredProject) $('#saveStatus').textContent=had?'프로젝트 복원됨':'자동 저장 준비됨';
 
   $('#iosHint').innerHTML = isIOS
-    ? 'iOS에서는 <b>저장</b>을 누르면 이미지가 뜹니다. 길게 눌러 “사진에 추가”를 선택하세요.'
+    ? '<b>저장</b>을 누르면 iOS 저장·공유 메뉴가 열립니다. 지원되지 않을 때만 길게 누르는 방식으로 안내해요.'
     : '여러 장으로 나뉘면 순서대로 모두 저장됩니다.';
 
   loadFonts().then(() => { renderBlocks(); render(); });
