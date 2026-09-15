@@ -308,7 +308,7 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
                 <button data-v="merge" aria-pressed="true">문단 간격으로</button>
                 <button data-v="keep" aria-pressed="false">빈 줄 유지</button>
               </div></div></div>
-            <p class="hint">따옴표 종류를 바꾸면 기존 대사의 바깥 따옴표도 함께 통일합니다. 원래 기호를 남기려면 <b>원문 유지</b>를 선택하세요. 지문 속 인용과 대사 안의 중첩 인용은 유지합니다. <b>**굵게**</b>도 지문으로 처리합니다.</p>
+            <p class="hint">따옴표 종류를 바꾸면 기존 대사의 바깥 따옴표도 함께 통일합니다. 원래 기호를 남기려면 <b>원문 유지</b>를 선택하세요. 한 줄 전체가 <b>(괄호)</b> 또는 <b>（전각 괄호）</b>로 감싸진 병기문에는 따옴표를 추가하지 않습니다. 지문 속 인용과 대사 안의 중첩 인용은 유지합니다. <b>**굵게**</b>도 지문으로 처리합니다.</p>
           </div>
         </div>
       </div>
@@ -620,6 +620,11 @@ function decorate(run){
   const t=run.text.trim();
   if(!t) return '';
   if(run.t==='n') return S.ast==='keep' ? (run.ast||'*')+t+(run.ast||'*') : t;
+  // 번역·독음 등 괄호 병기는 대사 서식을 유지하되 선택 따옴표를 덧씌우지 않는다.
+  // 사용자가 따옴표를 직접 입력한 "(…)" 형태는 이 조건에 걸리지 않아 원문 규칙을 따른다.
+  const parenthetical = (t.startsWith('(') && t.endsWith(')')) ||
+                        (t.startsWith('（') && t.endsWith('）'));
+  if(parenthetical) return t;
   const pair=QUOTE_PAIRS[S.quote];
   const wrap = value => pair ? pair[0]+value+pair[1] : value;
   return dialogueParts(t).map(part=>{
