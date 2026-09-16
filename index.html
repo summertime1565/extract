@@ -127,6 +127,7 @@ html[data-ui="dark"] .warn{color:#ffb340}
 .blk{border:1px solid var(--line);border-radius:12px;background:var(--bg2);overflow:hidden;transition:.15s}
 html[data-ui="dark"] .blk{background:rgba(255,255,255,.04)}
 .blk.off{opacity:.4}
+.blk.dragging{opacity:.55;box-shadow:0 0 0 2px var(--accent);transform:scale(.99)}
 .blk .top{display:flex;align-items:center;gap:8px;padding:7px 9px;border-bottom:1px solid var(--line)}
 .blk .top .no{font-size:10.5px;color:var(--fg2);font-variant-numeric:tabular-nums;min-width:18px}
 .blk .top .sp{flex:1}
@@ -134,6 +135,9 @@ html[data-ui="dark"] .blk{background:rgba(255,255,255,.04)}
   padding:3px 7px;border-radius:7px}
 .blk .top button:hover{background:var(--line);color:var(--fg)}
 .blk .top select{width:auto;min-width:66px;padding:3px 6px;border-radius:7px;font-size:10.5px;color:var(--fg2);background:transparent}
+.draghandle{cursor:grab!important;touch-action:none;font-size:16px!important;letter-spacing:-2px;padding:3px 5px!important;color:var(--fg2)!important}
+.draghandle:active{cursor:grabbing}
+body.blocks-dragging{user-select:none;-webkit-user-select:none}
 .chk{width:19px;height:19px;accent-color:var(--accent);cursor:pointer;flex:0 0 19px}
 .blk .txt{width:100%;border:none;background:transparent;padding:8px 10px;font-size:12.5px;
   line-height:1.65;resize:none;overflow:hidden;color:var(--fg);min-height:36px;display:block}
@@ -1244,6 +1248,7 @@ function renderBlocks(){
         <span class="no">${i+1}</span>
         <img src="${b.src}" alt="">
         <span class="badge">이미지</span><span style="flex:1"></span>
+        <button class="btn draghandle" data-drag aria-label="드래그하여 순서 변경" title="드래그하여 순서 변경">⠿</button>
         <button class="btn" style="padding:4px 8px;font-size:11px" data-act="up">↑</button>
         <button class="btn" style="padding:4px 8px;font-size:11px" data-act="down">↓</button>
         <button class="btn" style="padding:4px 8px;font-size:11px" data-act="del">×</button>`;
@@ -1251,12 +1256,14 @@ function renderBlocks(){
       el.innerHTML = `<div class="top">
           <input type="checkbox" class="chk" ${b.on?'checked':''}>
           <span class="no">${i+1}</span><span class="badge">장면 구분</span><span class="sp"></span>
+          <button class="draghandle" data-drag aria-label="드래그하여 순서 변경" title="드래그하여 순서 변경">⠿</button>
           <button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">×</button>
         </div>`;
     } else if(b.kind === 'pagebreak'){
       el.innerHTML = `<div class="top">
           <input type="checkbox" class="chk" ${b.on?'checked':''}>
           <span class="no">${i+1}</span><span class="badge">페이지 넘김</span><span class="sp"></span>
+          <button class="draghandle" data-drag aria-label="드래그하여 순서 변경" title="드래그하여 순서 변경">⠿</button>
           <button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">×</button>
         </div>`;
     } else {
@@ -1274,17 +1281,19 @@ function renderBlocks(){
             <option value="quote" ${style==='quote'?'selected':''}>인용</option>
           </select>
           <span class="sp"></span>
+          <button data-drag class="draghandle" aria-label="드래그하여 순서 변경" title="드래그하여 순서 변경">⠿</button>
           <button data-act="up">↑</button><button data-act="down">↓</button>
           <button data-act="imgafter">＋🖼</button><button data-act="del">×</button>
         </div>
         <textarea class="txt" rows="1" spellcheck="false">${escapeHtml(raw)}</textarea>`;
     }
     el.dataset.i = i;
+    el.dataset.id = b.id;
     host.appendChild(el);
     const ta = el.querySelector('textarea');
     if(ta){ autoSize(ta); }
   });
-  $('#blkHint').innerHTML = `선택 <b>${blocks.filter(b=>b.on).length}</b> / 전체 ${blocks.length} · 문단 모양은 <b>보통·강조·인용</b>으로, 별표 <b>*</b>는 지문으로 처리합니다.`;
+  $('#blkHint').innerHTML = `선택 <b>${blocks.filter(b=>b.on).length}</b> / 전체 ${blocks.length} · <b>⠿</b>를 끌어 순서를 바꾸고, 문단 모양은 <b>보통·강조·인용</b>으로 정합니다.`;
   sizeAll();
 }
 /** 패널이 숨겨져 있을 때는 scrollHeight 가 0 이므로, 보이는 시점에 다시 맞춘다 */
@@ -1326,6 +1335,41 @@ $('#blocks').addEventListener('change', e => {
   blocks[i].style=e.target.value;
   render();
 });
+
+// 드래그 손잡이는 텍스트 편집·스크롤과 충돌하지 않도록 블록 상단에만 둔다.
+let blockDrag=null;
+$('#blocks').addEventListener('pointerdown', e => {
+  const handle=e.target.closest('[data-drag]');
+  if(!handle) return;
+  const el=handle.closest('.blk');
+  if(!el) return;
+  e.preventDefault();
+  blockDrag={pointerId:e.pointerId, el, moved:false};
+  el.classList.add('dragging');
+  document.body.classList.add('blocks-dragging');
+});
+document.addEventListener('pointermove', e => {
+  if(!blockDrag || e.pointerId!==blockDrag.pointerId) return;
+  const over=document.elementFromPoint(e.clientX,e.clientY)?.closest('#blocks .blk');
+  if(!over || over===blockDrag.el) return;
+  const r=over.getBoundingClientRect();
+  $('#blocks').insertBefore(blockDrag.el, e.clientY>r.top+r.height/2 ? over.nextSibling : over);
+  blockDrag.moved=true;
+});
+function finishBlockDrag(e){
+  if(!blockDrag || (e && e.pointerId!==blockDrag.pointerId)) return;
+  const moved=blockDrag.moved;
+  blockDrag.el.classList.remove('dragging');
+  document.body.classList.remove('blocks-dragging');
+  if(moved){
+    const order=[...$('#blocks').querySelectorAll('.blk')].map(el=>el.dataset.id);
+    blocks.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+    renderBlocks(); render();
+  }
+  blockDrag=null;
+}
+document.addEventListener('pointerup',finishBlockDrag);
+document.addEventListener('pointercancel',finishBlockDrag);
 
 /* ============================================================
    6. CONTROLS BINDING
