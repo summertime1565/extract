@@ -133,6 +133,7 @@ html[data-ui="dark"] .blk{background:rgba(255,255,255,.04)}
 .blk .top button{border:none;background:transparent;color:var(--fg2);cursor:pointer;font-size:11.5px;
   padding:3px 7px;border-radius:7px}
 .blk .top button:hover{background:var(--line);color:var(--fg)}
+.blk .top select{width:auto;min-width:66px;padding:3px 6px;border-radius:7px;font-size:10.5px;color:var(--fg2);background:transparent}
 .chk{width:19px;height:19px;accent-color:var(--accent);cursor:pointer;flex:0 0 19px}
 .blk .txt{width:100%;border:none;background:transparent;padding:8px 10px;font-size:12.5px;
   line-height:1.65;resize:none;overflow:hidden;color:var(--fg);min-height:36px;display:block}
@@ -324,9 +325,12 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
             <div class="btnrow" style="margin-bottom:10px">
               <button class="btn" id="btnAddImg">+ 이미지 블록</button>
               <button class="btn" id="btnAddText">+ 문단</button>
+              <button class="btn" id="btnAddQuote">+ 인용</button>
+              <button class="btn" id="btnAddDivider">+ 장면 구분</button>
+              <button class="btn" id="btnAddPageBreak">↳ 페이지 넘김</button>
             </div>
             <div class="blocks" id="blocks"></div>
-            <p class="hint" id="blkHint">체크한 문단만 이미지에 들어갑니다. 글자를 눌러 직접 고칠 수 있고, <b>지문↔대사</b> 배지를 눌러 성격을 바꿉니다.</p>
+            <p class="hint" id="blkHint">체크한 문단만 이미지에 들어갑니다. 문단 모양은 <b>보통·강조·인용</b>으로 정하고, <b>지문↔대사</b> 배지로 성격을 바꿉니다.</p>
           </div>
         </div>
       </div>
@@ -450,16 +454,19 @@ input[type=text],input[type=number],select,textarea,.blk .txt,#src{font-size:16p
               <button data-v="jpeg" aria-pressed="false">JPG</button>
               <button data-v="webp" aria-pressed="false">WebP</button>
             </div></div></div>
-            <div class="row"><label>자동 분할</label><div class="ctl"><span class="sw"><input type="checkbox" id="split" checked><i></i></span></div></div>
-            <div class="row" id="rowSplitH"><label>장당 높이</label><div class="ctl"><input type="range" id="splitH" min="900" max="6000" step="50"><span class="val" id="splitHV"></span></div></div>
+            <div class="row"><label>자동 페이지</label><div class="ctl"><span class="sw"><input type="checkbox" id="split" checked><i></i></span></div></div>
+            <div class="row" id="rowSplitH"><label>페이지 높이</label><div class="ctl"><input type="range" id="splitH" min="900" max="6000" step="50"><span class="val" id="splitHV"></span></div></div>
+            <div class="row" id="rowSavePage"><label>저장할 장</label><div class="ctl"><select id="savePageSelect" aria-label="저장할 페이지"></select></div></div>
             <div class="btnrow" style="margin-top:12px">
-              <button class="btn pri wide" id="btnSave">전체 이미지 저장</button>
+              <button class="btn pri" style="flex:1" id="btnSave">모든 장 저장</button>
+              <button class="btn" style="flex:1" id="btnSaveSelected">선택한 장 저장</button>
             </div>
             <div class="btnrow" style="margin-top:8px">
               <button class="btn" style="flex:1" id="btnCopy">이미지 복사</button>
               <button class="btn" style="flex:1" id="btnOpen">새 탭에서 열기</button>
             </div>
             <p class="hint" id="iosHint"></p>
+            <p class="hint">자동 페이지는 짧은 문단을 다음 장으로 함께 넘깁니다. 특정 위치에서 꼭 넘기려면 발췌 탭의 <b>페이지 넘김</b>을 넣으세요.</p>
           </div>
         </div>
 
@@ -642,6 +649,8 @@ function decorate(run){
 function plainText(){
   return blocks.filter(b=>b.on).map(b=>{
     if(b.kind==='image') return '';
+    if(b.kind==='pagebreak') return '';
+    if(b.kind==='divider') return '* * *';
     return b.runs.map(decorate).join(' ');
   }).filter(Boolean).join('\n\n');
 }
@@ -679,18 +688,6 @@ function measureToken(tok, st){
 /** blocks → lines[]  (각 line: {items:[{tok,st,x,w}], w, h, blockIdx, first, last, align}) */
 function layoutText(activeBlocks, contentW){
   const base = S.fsize;
-  const stD = {
-    font: fontStr(base, S.weight, S.font),
-    size: base, ls: S.ls, italic:false,
-    color: S.dCustom ? S.dColor : null, alpha:1
-  };
-  const nSize = Math.round(base * S.nScale);
-  const stN = {
-    font: fontStr(nSize, S.weight, S.font),
-    size: nSize, ls: S.ls, italic: S.nItalic,
-    color: S.nCustom ? S.nColor : null, alpha: S.nAlpha
-  };
-  const lineH = base * S.lh;
   const lines = [];
 
   activeBlocks.forEach((b, bi) => {
@@ -698,6 +695,30 @@ function layoutText(activeBlocks, contentW){
       lines.push({ image:b, h:0, blockIdx:bi, first:true, last:true });
       return;
     }
+    if(b.kind === 'divider'){
+      lines.push({ separator:true, h:base*S.lh*1.35, blockIdx:bi, first:true, last:true });
+      return;
+    }
+    if(b.kind === 'pagebreak'){
+      lines.push({ pageBreak:true, h:0, blockIdx:bi, first:true, last:true });
+      return;
+    }
+    const blockStyle=b.style || 'normal';
+    const scale=blockStyle==='emphasis' ? 1.08 : blockStyle==='quote' ? 0.96 : 1;
+    const stD = {
+      font: fontStr(Math.round(base*scale), blockStyle==='emphasis' ? '600' : S.weight, S.font),
+      size: Math.round(base*scale), ls:S.ls, italic:false,
+      color:S.dCustom ? S.dColor : null, alpha:1
+    };
+    const nSize=Math.round(base*S.nScale*scale);
+    const stN = {
+      font:fontStr(nSize, blockStyle==='emphasis' ? '600' : S.weight, S.font),
+      size:nSize, ls:S.ls, italic:S.nItalic,
+      color:S.nCustom ? S.nColor : null, alpha:S.nAlpha
+    };
+    const lineH=base*scale*S.lh;
+    const quoteOffset=blockStyle==='quote' ? Math.round(base*0.78) : 0;
+    const blockW=contentW-quoteOffset;
     const units = [];
     b.runs.forEach((r, ri) => {
       const st = r.t === 'n' ? stN : stD;
@@ -706,16 +727,17 @@ function layoutText(activeBlocks, contentW){
       tokenize(text).forEach(tok => units.push({tok, st}));
     });
 
-    const indentPx = S.indent * base;
+    const indentPx = S.indent * base * scale;
     let cur = [], curW = 0, isFirst = true;
-    const maxW = () => contentW - (isFirst ? indentPx : 0);
+    const maxW = () => blockW - (isFirst ? indentPx : 0);
 
     const push = (last) => {
       // 후행 공백 제거
       while(cur.length && cur[cur.length-1].tok === ' '){ curW -= cur.pop().w; }
       if(cur.length || last){
         lines.push({ items:cur, w:curW, h:lineH, blockIdx:bi,
-                     first:isFirst, last:!!last, indent: isFirst ? indentPx : 0 });
+                     first:isFirst, last:!!last, indent:isFirst ? indentPx : 0,
+                     quote:blockStyle==='quote', quoteOffset, contentW:blockW });
       }
       cur = []; curW = 0; isFirst = false;
     };
@@ -1056,21 +1078,39 @@ function renderPage(lines, contentW, pageIdx, total){
       y += h;
       return;
     }
-    y += S.fsize * (S.lh * 0.78);   // baseline
-    let x = cx0 + (ln.indent || 0);
+    if(ln.separator){
+      y += ln.h * 0.5;
+      ctx.save();
+      ctx.fillStyle=subColor;
+      [-1,0,1].forEach(n=>{ctx.beginPath();ctx.arc(W/2+n*S.fsize*.42,y-S.fsize*.2,2.2,0,Math.PI*2);ctx.fill();});
+      ctx.restore();
+      y += ln.h * 0.5;
+      return;
+    }
+    if(ln.quote && (ln.first || i===0 || lines[i-1].blockIdx!==ln.blockIdx)){
+      let quoteH=0;
+      for(let j=i;j<lines.length && lines[j].blockIdx===ln.blockIdx;j++) quoteH+=lines[j].h;
+      ctx.save();
+      ctx.fillStyle=light?'rgba(255,255,255,.48)':'rgba(0,0,0,.32)';
+      roundRect(ctx,cx0+2,y+ln.h*.17,3,Math.max(12,quoteH-ln.h*.34),2);ctx.fill();
+      ctx.restore();
+    }
+    y += ln.h * 0.78;   // baseline
+    const lineW=ln.contentW || contentW;
+    let x = cx0 + (ln.quoteOffset || 0) + (ln.indent || 0);
     let extra = 0;
     if(S.align === 'center'){
-      x = cx0 + (contentW - ln.w)/2;
+      x = cx0 + (ln.quoteOffset || 0) + (lineW - ln.w)/2;
     } else if(S.align === 'justify' && !ln.last && ln.items.length > 1){
       const gaps = ln.items.length - 1;
-      extra = (contentW - (ln.indent||0) - ln.w) / gaps;
+      extra = (lineW - (ln.indent||0) - ln.w) / gaps;
       if(extra > S.fsize*0.5) extra = 0;   // 과도한 벌어짐 방지
     }
     ln.items.forEach(it => {
       drawRun(ctx, it, x, y);
       x += it.w + extra;
     });
-    y += S.fsize * (S.lh * 0.22);
+    y += ln.h * 0.22;
   });
 
   // --- 푸터
@@ -1119,19 +1159,30 @@ function doRender(){
 
   // 페이지 분할
   let chunks = [lines];
-  if(S.split && lines.length){
+  if(lines.length && (S.split || lines.some(ln=>ln.pageBreak))){
     const P = S.pad, M = S.margin;
     const headH = (S.title.trim()||S.subtitle.trim()) ? S.fsize*3.2 : 0;
-    const budget = S.splitH - M*2 - P*2 - (S.mark.trim() ? S.fsize*1.6 : 0);
+    const budget = S.split ? S.splitH - M*2 - P*2 - (S.mark.trim() ? S.fsize*1.6 : 0) : Infinity;
     chunks = [];
     let cur = [], h = headH;
-    lines.forEach((ln, i) => {
-      const blockGap = (ln.first && i>0 ? S.fsize*S.pgap : 0) +
-                       (ln.first && ln.gapBefore ? S.fsize*S.pgap*ln.gapBefore : 0);
-      const lh = (ln.image ? imageBlockHeight(ln.image, contentW) : ln.h) + blockGap;
-      if(h + lh > budget && cur.length){ chunks.push(cur); cur = []; h = 0; }
-      cur.push(ln); h += lh;
-    });
+    for(let i=0;i<lines.length;i++){
+      const ln=lines[i];
+      if(ln.pageBreak){
+        if(cur.length){ chunks.push(cur); cur=[]; h=0; }
+        continue;
+      }
+      const blockGap=(ln.first && cur.length ? S.fsize*S.pgap : 0)+
+                     (ln.first && ln.gapBefore ? S.fsize*S.pgap*ln.gapBefore : 0);
+      // 한 페이지에 들어가는 문단은 줄 중간에서 자르지 않고 다음 장으로 넘긴다.
+      if(ln.first && !ln.image && !ln.separator){
+        let blockH=0;
+        for(let j=i;j<lines.length && lines[j].blockIdx===ln.blockIdx;j++) blockH+=lines[j].h;
+        if(blockH<=budget && h+blockGap+blockH>budget && cur.length){ chunks.push(cur); cur=[]; h=0; i--; continue; }
+      }
+      const lh=(ln.image ? imageBlockHeight(ln.image, contentW) : ln.h)+blockGap;
+      if(h+lh>budget && cur.length){ chunks.push(cur); cur=[]; h=0; i--; continue; }
+      cur.push(ln); h+=lh;
+    }
     if(cur.length) chunks.push(cur);
     if(!chunks.length) chunks = [[]];
   }
@@ -1162,8 +1213,13 @@ function doRender(){
   });
 
   currentPage=Math.min(currentPage,Math.max(0,pages.length-1));
-  $('#pageSelect').innerHTML=pages.map((_,i)=>`<option value="${i}">${i+1} / ${pages.length}장</option>`).join('');
+  const pageOptions=pages.map((_,i)=>`<option value="${i}">${i+1} / ${pages.length}장</option>`).join('');
+  $('#pageSelect').innerHTML=pageOptions;
+  $('#savePageSelect').innerHTML=pageOptions;
   $('#pageSelect').value=String(currentPage);
+  $('#savePageSelect').value=String(currentPage);
+  $('#btnSave').textContent=pages.length>1 ? `모든 ${pages.length}장 저장` : '이미지 저장';
+  $('#btnSaveSelected').textContent=pages.length>1 ? `${currentPage+1}장 저장` : '이 이미지 저장';
   const totalPx = pages.reduce((a,c)=>a+c.height,0);
   $('#meta').textContent = `${S.width}×${Math.round(pages[0]?pages[0].height/S.scale:0)}${pages.length>1?' ×'+pages.length+'장':''} · ${S.scale}x · ${active.length}블록`;
   fitPreview();
@@ -1191,14 +1247,32 @@ function renderBlocks(){
         <button class="btn" style="padding:4px 8px;font-size:11px" data-act="up">↑</button>
         <button class="btn" style="padding:4px 8px;font-size:11px" data-act="down">↓</button>
         <button class="btn" style="padding:4px 8px;font-size:11px" data-act="del">×</button>`;
+    } else if(b.kind === 'divider'){
+      el.innerHTML = `<div class="top">
+          <input type="checkbox" class="chk" ${b.on?'checked':''}>
+          <span class="no">${i+1}</span><span class="badge">장면 구분</span><span class="sp"></span>
+          <button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">×</button>
+        </div>`;
+    } else if(b.kind === 'pagebreak'){
+      el.innerHTML = `<div class="top">
+          <input type="checkbox" class="chk" ${b.on?'checked':''}>
+          <span class="no">${i+1}</span><span class="badge">페이지 넘김</span><span class="sp"></span>
+          <button data-act="up">↑</button><button data-act="down">↓</button><button data-act="del">×</button>
+        </div>`;
     } else {
       const kinds = b.runs.map(r=>r.t);
       const badge = kinds.every(k=>k==='n') ? '지문' : kinds.every(k=>k==='d') ? '대사' : '혼합';
       const raw = b.runs.map(r => r.t==='n' ? `*${r.text.trim()}*` : r.text.trim()).join(' ');
+      const style=b.style || 'normal';
       el.innerHTML = `<div class="top">
           <input type="checkbox" class="chk" ${b.on?'checked':''}>
           <span class="no">${i+1}</span>
           <button data-act="flip" class="badge" style="cursor:pointer">${badge}</button>
+          <select class="blockStyle" aria-label="문단 모양">
+            <option value="normal" ${style==='normal'?'selected':''}>보통</option>
+            <option value="emphasis" ${style==='emphasis'?'selected':''}>강조</option>
+            <option value="quote" ${style==='quote'?'selected':''}>인용</option>
+          </select>
           <span class="sp"></span>
           <button data-act="up">↑</button><button data-act="down">↓</button>
           <button data-act="imgafter">＋🖼</button><button data-act="del">×</button>
@@ -1210,7 +1284,7 @@ function renderBlocks(){
     const ta = el.querySelector('textarea');
     if(ta){ autoSize(ta); }
   });
-  $('#blkHint').innerHTML = `선택 <b>${blocks.filter(b=>b.on).length}</b> / 전체 ${blocks.length} · 글자를 눌러 고칠 수 있습니다. 별표 <b>*</b>로 감싸면 지문이 됩니다.`;
+  $('#blkHint').innerHTML = `선택 <b>${blocks.filter(b=>b.on).length}</b> / 전체 ${blocks.length} · 문단 모양은 <b>보통·강조·인용</b>으로, 별표 <b>*</b>는 지문으로 처리합니다.`;
   sizeAll();
 }
 /** 패널이 숨겨져 있을 때는 scrollHeight 가 0 이므로, 보이는 시점에 다시 맞춘다 */
@@ -1243,6 +1317,13 @@ $('#blocks').addEventListener('input', e => {
   autoSize(e.target);
   const runs = splitRuns(e.target.value);
   blocks[i].runs = runs.length ? runs : [{t:'d', text:e.target.value}];
+  render();
+});
+
+$('#blocks').addEventListener('change', e => {
+  if(!e.target.classList.contains('blockStyle')) return;
+  const i=+e.target.closest('.blk').dataset.i;
+  blocks[i].style=e.target.value;
   render();
 });
 
@@ -1466,9 +1547,9 @@ async function saveImages(onlyCurrent=false){
     a.href = url; a.download = `${fileBase()}${pages.length>1?'_'+(onlyCurrent===true?currentPage+1:i+1):''}.${ext()}`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url), 4000);
-    if(pages.length>1) await new Promise(r=>setTimeout(r,320));
+    if(pages.length>1) await new Promise(r=>setTimeout(r,520));
   }
-  toast(`${selected.length}장 저장했습니다`);
+  toast(selected.length>1 ? `${selected.length}장을 _1, _2… 파일로 저장했습니다` : '이미지를 저장했습니다');
 }
 
 async function shareOrSaveImages(selected, onlyCurrent=false){
@@ -1644,9 +1725,22 @@ $('#btnAddImg').onclick = () => { imgTarget='block'; pendingImgIndex = blocks.le
 $('#btnBgImg').onclick  = () => { imgTarget='bg'; $('#filePick').click(); };
 $('#btnBgImgX').onclick = () => { bgImageEl=null; S.bgImage=null; S.bgType='gradient'; syncSeg('#segBg','gradient'); syncVisibility(); render(); };
 $('#btnAddText').onclick = () => {
-  blocks.push({id:'t'+Math.random().toString(36).slice(2,8), kind:'text', runs:[{t:'d',text:'새 문단'}], on:true});
+  blocks.push({id:'t'+Math.random().toString(36).slice(2,8), kind:'text', style:'normal', runs:[{t:'d',text:'새 문단'}], on:true});
   renderBlocks(); render();
   $$('.blk textarea').pop()?.focus();
+};
+$('#btnAddQuote').onclick = () => {
+  blocks.push({id:'q'+Math.random().toString(36).slice(2,8), kind:'text', style:'quote', runs:[{t:'d',text:'인용할 문장'}], on:true});
+  renderBlocks(); render();
+  $$('.blk textarea').pop()?.focus();
+};
+$('#btnAddDivider').onclick = () => {
+  blocks.push({id:'s'+Math.random().toString(36).slice(2,8), kind:'divider', on:true});
+  renderBlocks(); render();
+};
+$('#btnAddPageBreak').onclick = () => {
+  blocks.push({id:'p'+Math.random().toString(36).slice(2,8), kind:'pagebreak', on:true});
+  renderBlocks(); render();
 };
 
 $('#src').addEventListener('input', e => { blocks = parse(e.target.value); renderBlocks(); render(); });
@@ -1678,7 +1772,9 @@ $('#btnSample').onclick = () => {
 $('#btnAll').onclick = () => { blocks.forEach(b=>b.on=true); renderBlocks(); render(); };
 $('#btnNone').onclick = () => { blocks.forEach(b=>b.on=false); renderBlocks(); render(); };
 
-$('#btnSave').onclick = saveImages; $('#btnSaveTop').onclick = ()=>saveImages(true);
+$('#btnSave').onclick = saveImages;
+$('#btnSaveSelected').onclick = ()=>saveImages(true);
+$('#btnSaveTop').onclick = ()=>saveImages(true);
 $('#btnCopy').onclick = copyImage;  $('#btnCopyTop').onclick = copyImage;
 $('#btnOpen').onclick = openTab;
 
@@ -1754,7 +1850,33 @@ $$('#p3 .grp').forEach((grp,i)=>{
 $('#modal').addEventListener('click', e => { if(e.target.id === 'modal') e.currentTarget.classList.remove('on'); });
 
 
-$('#pageSelect').onchange=e=>{currentPage=Number(e.target.value);const el=$$('.page')[currentPage];if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'});};
+function selectPage(value, scroll=true){
+  currentPage=Number(value);
+  $('#pageSelect').value=String(currentPage);
+  $('#savePageSelect').value=String(currentPage);
+  $('#btnSaveSelected').textContent=pages.length>1 ? `${currentPage+1}장 저장` : '이 이미지 저장';
+  if(scroll){ const el=$$('.page')[currentPage]; if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+}
+$('#pageSelect').onchange=e=>selectPage(e.target.value);
+$('#savePageSelect').onchange=e=>selectPage(e.target.value);
+
+// 미리보기에서 가장 크게 보이는 페이지를 현재 저장 대상으로 삼는다.
+let pageTrackRaf=0;
+function syncPageFromPreviewScroll(){
+  pageTrackRaf=0;
+  const wrap=$('#canvasWrap');
+  const wr=wrap.getBoundingClientRect();
+  let best=-1, bestVisible=0;
+  $$('.page').forEach((page,i)=>{
+    const r=page.getBoundingClientRect();
+    const visible=Math.max(0, Math.min(r.bottom,wr.bottom)-Math.max(r.top,wr.top));
+    if(visible>bestVisible){ bestVisible=visible; best=i; }
+  });
+  if(best>=0 && best!==currentPage) selectPage(best,false);
+}
+$('#canvasWrap').addEventListener('scroll',()=>{
+  if(!pageTrackRaf) pageTrackRaf=requestAnimationFrame(syncPageFromPreviewScroll);
+},{passive:true});
 $('#projectExport').onclick=()=>downloadJSON(projectSnapshot(),'excerpt-project.json');
 $('#projectImport').onclick=()=>$('#projectFile').click();
 $('#projectFile').onchange=async e=>{
@@ -1797,7 +1919,7 @@ document.addEventListener('keydown',e=>{
 
   $('#iosHint').innerHTML = isIOS
     ? '<b>저장</b>을 누르면 iOS 저장·공유 메뉴가 열립니다. 지원되지 않을 때만 길게 누르는 방식으로 안내해요.'
-    : '여러 장으로 나뉘면 순서대로 모두 저장됩니다.';
+    : '여러 장은 <b>_1, _2…</b> 개별 파일로 저장됩니다. 브라우저가 여러 파일 다운로드를 물으면 허용해 주세요.';
 
   loadFonts().then(() => { renderBlocks(); render(); });
   window.addEventListener('resize', () => render());
