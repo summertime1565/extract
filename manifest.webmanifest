@@ -1,0 +1,14 @@
+{
+  "name": "발췌 · Excerpt",
+  "short_name": "발췌",
+  "description": "AI 채팅 로그를 정리해 산문 카드 이미지로",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f2f4",
+  "theme_color": "#f2f2f4",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
